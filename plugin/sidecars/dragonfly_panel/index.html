@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dragonfly — SAP2000 Swarm Graph</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #192233;
+      --border: #253247;
+      --text: #e6edf3;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Empty / Watching State — Swarm style */
+    .empty-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 82vh;
+      padding: 24px 18px;
+      gap: 14px;
+    }
+    .empty-screen img {
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid rgba(56,189,248,0.35);
+      box-shadow: 0 0 24px rgba(56,189,248,0.12);
+    }
+    .empty-screen h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+    .empty-screen p {
+      max-width: 310px;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .cmd-chip {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: #1a2232;
+      border: 1px solid #2c3b52;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    .watching-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.15); background: var(--accent); }
+    }
+    .empty-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Active Board View */
+    .active-view { display: none; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: linear-gradient(135deg, #10192b 0%, #16243a 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img {
+      width: 36px; height: 36px; border-radius: 9px; object-fit: cover;
+      border: 1px solid rgba(56,189,248,0.4);
+    }
+    .brand h1 { font-size: 14.5px; font-weight: 700; }
+    .brand p { font-size: 11px; color: var(--muted); }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot.on { background: var(--green); box-shadow: 0 0 7px var(--green); }
+    .dot.off { background: var(--gold); }
+
+    .toolbar { display: flex; gap: 6px; margin-bottom: 10px; }
+    button {
+      padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    button:hover { background: var(--card-2); border-color: var(--accent); }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: transparent; color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.flex1 { flex: 1; }
+
+    .tabs {
+      display: flex; gap: 4px; background: var(--card); padding: 4px;
+      border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 6px 8px; border-radius: 7px;
+      font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .tab.active { background: #1e2c42; color: #fff; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .job-banner {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .job-title { font-weight: 600; font-size: 12px; }
+    .job-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .job-badge.idle { background: rgba(139,155,180,0.15); color: var(--muted); }
+    .job-badge.running { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .job-badge.done { background: rgba(34,197,94,0.18); color: var(--green); }
+    .job-badge.error { background: rgba(239,68,68,0.18); color: var(--red); }
+
+    .graph-wrap {
+      background: radial-gradient(circle at 50% 0%, #142034 0%, #0d131f 75%);
+      border: 1px solid var(--border); border-radius: 12px; padding: 8px; margin-bottom: 10px; overflow-x: auto;
+    }
+    svg.dag { width: 100%; height: auto; display: block; min-width: 340px; }
+    .edge { stroke: #334663; stroke-width: 2; fill: none; }
+    .edge.active { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; animation: flow 0.8s linear infinite; }
+    .edge.done { stroke: var(--green); stroke-width: 2.2; }
+    .edge.feedback { stroke: #475569; stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+    @keyframes flow { to { stroke-dashoffset: -20; } }
+
+    .node { cursor: pointer; }
+    .node rect { fill: #131c2b; stroke: #2c3e58; stroke-width: 1.6; rx: 10; transition: 0.2s; }
+    .node:hover rect { stroke: var(--accent); fill: #18253a; }
+    .node.selected rect { stroke: #fff; stroke-width: 2.2; }
+    .node.running rect { stroke: var(--accent); stroke-width: 2.2; fill: #11263d; }
+    .node.done rect { stroke: var(--green); stroke-width: 2; fill: #0f241c; }
+    .node.error rect { stroke: var(--red); stroke-width: 2; fill: #2b1215; }
+    .node text.title { fill: #f1f5f9; font-size: 11px; font-weight: 700; font-family: -apple-system, sans-serif; }
+    .node text.sub { fill: #94a3b8; font-size: 9.5px; font-family: ui-monospace, monospace; }
+    .phase-lbl { fill: #64748b; font-size: 9px; font-weight: 700; letter-spacing: 0.6px; }
+
+    .inspector { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .ins-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .ins-id { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); font-size: 12.5px; }
+    .ins-task { font-weight: 600; margin-bottom: 4px; }
+    .ins-detail { color: var(--muted); font-size: 12px; }
+
+    .feed { display: flex; flex-direction: column; gap: 6px; }
+    .feed-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .feed-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+    .feed-route { color: var(--accent); font-family: ui-monospace, monospace; font-weight: 600; }
+    .output-item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+    }
+    .output-ext {
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      background: rgba(245,158,11,0.16); color: var(--gold);
+    }
+    .toast {
+      position: fixed; bottom: 10px; left: 12px; right: 12px;
+      background: #1e293b; border: 1px solid var(--accent); color: #fff;
+      padding: 8px 12px; border-radius: 8px; font-size: 12px; display: none; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- SWARM-STYLE EMPTY / WATCHING VIEW -->
+  <div class="empty-screen" id="empty-screen">
+    <img src="./logo.jpg" alt="Dragonfly" />
+    <h2>Chưa có phiên Dragonfly nào đang chạy</h2>
+    <p>
+      Các tác vụ SAP2000 khởi chạy trong cuộc hội thoại sẽ tự động hiện tại đây cùng sơ đồ 6 AI Agent, luồng bàn giao và file kết quả.
+      Bắt đầu bằng lệnh <span class="cmd-chip">/dragonfly</span>.
+    </p>
+    <div class="watching-row">
+      <span class="pulse-dot"></span>
+      <span>Đang chờ lệnh /dragonfly</span>
+    </div>
+    <div class="empty-actions">
+      <button class="primary" onclick="runPipeline()">▶ Chạy thử 6 Agent (Demo SAP2000)</button>
+    </div>
+  </div>
+
+  <!-- ACTIVE SWARM-STYLE BOARD VIEW -->
+  <div class="active-view" id="active-view">
+    <div class="header">
+      <div class="brand">
+        <img src="./logo.jpg" alt="Dragonfly" />
+        <div>
+          <h1>Dragonfly</h1>
+          <p id="sap-ver-sub">SAP2000 (All Versions) · /dragonfly</p>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill" id="sap-pill"><span class="dot off"></span>SAP2000</span>
+        <span class="pill" id="mcp-pill"><span class="dot off"></span>MCP</span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="primary flex1" onclick="runPipeline()">▶ Chạy lại Demo 6 Agent</button>
+      <button onclick="launchSap()">Mở SAP2000</button>
+      <button onclick="resetPipeline()" title="Quay về màn hình chờ">↺</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('graph', this)">Sơ đồ nhiệm vụ</div>
+      <div class="tab" onclick="switchTab('feed', this)">Luồng bàn giao</div>
+      <div class="tab" onclick="switchTab('files', this)">Kết quả (.sdb/.xlsx)</div>
+    </div>
+
+    <div class="job-banner">
+      <div class="job-title" id="job-name">Dragonfly</div>
+      <span class="job-badge idle" id="job-badge">IDLE</span>
+    </div>
+
+    <div class="panel active" id="panel-graph">
+      <div class="graph-wrap">
+        <svg class="dag" viewBox="0 0 420 430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#476082" />
+            </marker>
+            <marker id="arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arr-done" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+            </marker>
+          </defs>
+
+          <text x="10" y="88" class="phase-lbl">PHA 1 · SONG SONG</text>
+          <text x="10" y="176" class="phase-lbl">PHA 2 · TUẦN TỰ SAP2000</text>
+          <text x="10" y="366" class="phase-lbl">PHA 3 · THẨM TRA</text>
+
+          <path id="e-c-in" class="edge" d="M 210 58 C 210 74, 110 74, 110 96" marker-end="url(#arr)" />
+          <path id="e-c-da" class="edge" d="M 210 58 C 210 74, 310 74, 310 96" marker-end="url(#arr)" />
+          <path id="e-in-m" class="edge" d="M 110 144 C 110 164, 210 162, 210 184" marker-end="url(#arr)" />
+          <path id="e-da-m" class="edge" d="M 310 144 C 310 164, 210 162, 210 184" marker-end="url(#arr)" />
+          <path id="e-m-l" class="edge" d="M 210 232 L 210 252" marker-end="url(#arr)" />
+          <path id="e-l-a" class="edge" d="M 210 300 L 210 320" marker-end="url(#arr)" />
+          <path id="e-a-q" class="edge" d="M 210 368 L 210 382" marker-end="url(#arr)" />
+          <path class="edge feedback" d="M 320 404 C 392 404, 392 208, 322 208" marker-end="url(#arr)" />
+
+          <g class="node" id="n-coordinator" onclick="selectNode('coordinator')">
+            <rect x="115" y="10" width="190" height="48" />
+            <circle cx="132" cy="34" r="5" fill="#38bdf8" id="dot-coordinator" />
+            <text x="145" y="30" class="title">Dragonfly Coordinator</text>
+            <text x="145" y="45" class="sub">Điều phối 6 AI Agent</text>
+          </g>
+          <g class="node" id="n-sap-input-analyst" onclick="selectNode('sap-input-analyst')">
+            <rect x="18" y="96" width="184" height="48" />
+            <circle cx="34" cy="120" r="5" fill="#64748b" id="dot-sap-input-analyst" />
+            <text x="46" y="116" class="title">1. Input Analyst</text>
+            <text x="46" y="131" class="sub">Video · Bản vẽ · .sdb</text>
+          </g>
+          <g class="node" id="n-sap-data-engineer" onclick="selectNode('sap-data-engineer')">
+            <rect x="218" y="96" width="184" height="48" />
+            <circle cx="234" cy="120" r="5" fill="#64748b" id="dot-sap-data-engineer" />
+            <text x="246" y="116" class="title">2. Data Engineer</text>
+            <text x="246" y="131" class="sub">Excel · Word · TCVN</text>
+          </g>
+          <g class="node" id="n-sap-modeler" onclick="selectNode('sap-modeler')">
+            <rect x="100" y="184" width="220" height="48" />
+            <circle cx="116" cy="208" r="5" fill="#64748b" id="dot-sap-modeler" />
+            <text x="128" y="204" class="title">3. SAP Modeler</text>
+            <text x="128" y="219" class="sub">Hình học · Vật liệu · Tiết diện</text>
+          </g>
+          <g class="node" id="n-sap-load-engineer" onclick="selectNode('sap-load-engineer')">
+            <rect x="100" y="252" width="220" height="48" />
+            <circle cx="116" cy="276" r="5" fill="#64748b" id="dot-sap-load-engineer" />
+            <text x="128" y="272" class="title">4. Load Engineer</text>
+            <text x="128" y="287" class="sub">Tải trọng · Gió · Tổ hợp</text>
+          </g>
+          <g class="node" id="n-sap-analyzer-designer" onclick="selectNode('sap-analyzer-designer')">
+            <rect x="100" y="320" width="220" height="48" />
+            <circle cx="116" cy="344" r="5" fill="#64748b" id="dot-sap-analyzer-designer" />
+            <text x="128" y="340" class="title">5. Analyzer & Designer</text>
+            <text x="128" y="355" class="sub">Run Analysis · Design · Excel</text>
+          </g>
+          <g class="node" id="n-sap-qa-verifier" onclick="selectNode('sap-qa-verifier')">
+            <rect x="100" y="382" width="220" height="44" />
+            <circle cx="116" cy="404" r="5" fill="#64748b" id="dot-sap-qa-verifier" />
+            <text x="128" y="400" class="title">6. QA Verifier</text>
+            <text x="128" y="414" class="sub">Thẩm tra ∑F · Chuyển vị</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="inspector">
+        <div class="ins-head">
+          <span class="ins-id" id="ins-id">coordinator</span>
+          <span class="job-badge idle" id="ins-status">IDLE</span>
+        </div>
+        <div class="ins-task" id="ins-task">Bấm vào từng node trên sơ đồ để xem nhiệm vụ</div>
+        <div class="ins-detail" id="ins-detail"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-feed">
+      <div class="feed" id="feed-list"></div>
+    </div>
+
+    <div class="panel" id="panel-files">
+      <div id="output-list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let latestData = null;
+    let selectedId = 'coordinator';
+    const DOT_COLORS = { idle: '#64748b', running: '#38bdf8', done: '#22c55e', error: '#ef4444' };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    function switchTab(name, el) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    function selectNode(id) {
+      selectedId = id;
+      renderInspector();
+      document.querySelectorAll('.node').forEach(n => n.classList.remove('selected'));
+      const el = document.getElementById('n-' + id);
+      if (el) el.classList.add('selected');
+    }
+
+    function setEdge(edgeId, fromSt, toSt) {
+      const el = document.getElementById(edgeId);
+      if (!el) return;
+      el.classList.remove('active', 'done');
+      if (toSt === 'running') {
+        el.classList.add('active');
+        el.setAttribute('marker-end', 'url(#arr-active)');
+      } else if (fromSt === 'done' && (toSt === 'done' || toSt === 'error')) {
+        el.classList.add('done');
+        el.setAttribute('marker-end', 'url(#arr-done)');
+      } else {
+        el.setAttribute('marker-end', 'url(#arr)');
+      }
+    }
+
+    function renderInspector() {
+      if (!latestData?.pipeline?.agents) return;
+      const a = latestData.pipeline.agents[selectedId] || { status: 'idle', task: '', detail: '' };
+      document.getElementById('ins-id').textContent = selectedId;
+      const badge = document.getElementById('ins-status');
+      badge.textContent = (a.status || 'idle').toUpperCase();
+      badge.className = 'job-badge ' + (a.status || 'idle');
+      document.getElementById('ins-task').textContent = a.task || '';
+      document.getElementById('ins-detail').textContent = a.detail || '';
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('./api/status');
+        const data = await res.json();
+        latestData = data;
+
+        const p = data.pipeline || {};
+        const isIdle = !p.status || p.status === 'idle';
+        document.getElementById('empty-screen').style.display = isIdle ? 'flex' : 'none';
+        document.getElementById('active-view').style.display = isIdle ? 'none' : 'block';
+        if (isIdle) return;
+
+        const verLabel = data.sapVersion || 'SAP2000';
+        document.getElementById('sap-ver-sub').textContent = `${verLabel} · /dragonfly`;
+        document.getElementById('sap-pill').innerHTML = data.sapRunning
+          ? `<span class="dot on"></span>${verLabel} Online`
+          : `<span class="dot off"></span>${verLabel} Sẵn sàng`;
+        document.getElementById('mcp-pill').innerHTML = data.mcpActive
+          ? '<span class="dot on"></span>MCP Bật'
+          : '<span class="dot off"></span>MCP Tắt';
+
+        document.getElementById('job-name').textContent = p.job_name || 'Dragonfly';
+        const jb = document.getElementById('job-badge');
+        jb.textContent = (p.status || 'idle').toUpperCase();
+        jb.className = 'job-badge ' + (p.status || 'idle');
+
+        const agents = p.agents || {};
+        for (const [id, info] of Object.entries(agents)) {
+          const st = info.status || 'idle';
+          const node = document.getElementById('n-' + id);
+          const dot = document.getElementById('dot-' + id);
+          if (node) {
+            node.classList.remove('idle', 'running', 'done', 'error');
+            node.classList.add(st);
+            if (id === selectedId) node.classList.add('selected');
+          }
+          if (dot) dot.setAttribute('fill', DOT_COLORS[st] || '#64748b');
+        }
+
+        const stOf = (k) => (agents[k]?.status || 'idle');
+        setEdge('e-c-in', stOf('coordinator'), stOf('sap-input-analyst'));
+        setEdge('e-c-da', stOf('coordinator'), stOf('sap-data-engineer'));
+        setEdge('e-in-m', stOf('sap-input-analyst'), stOf('sap-modeler'));
+        setEdge('e-da-m', stOf('sap-data-engineer'), stOf('sap-modeler'));
+        setEdge('e-m-l', stOf('sap-modeler'), stOf('sap-load-engineer'));
+        setEdge('e-l-a', stOf('sap-load-engineer'), stOf('sap-analyzer-designer'));
+        setEdge('e-a-q', stOf('sap-analyzer-designer'), stOf('sap-qa-verifier'));
+
+        renderInspector();
+
+        const feedEl = document.getElementById('feed-list');
+        const feed = p.feed || [];
+        feedEl.innerHTML = feed.slice().reverse().map(m => `
+          <div class="feed-item">
+            <div class="feed-meta">
+              <span class="feed-route">${m.from} → ${m.to}</span>
+              <span>${m.time}</span>
+            </div>
+            <div>${m.text}</div>
+          </div>
+        `).join('');
+
+        const outEl = document.getElementById('output-list');
+        const outs = data.outputs || [];
+        outEl.innerHTML = outs.length === 0
+          ? '<div class="ins-detail">Chưa có file .sdb / .xlsx nào.</div>'
+          : outs.map(o => `
+              <div class="output-item" title="${o.path}">
+                <span>${o.name}</span>
+                <span class="output-ext">${o.name.split('.').pop().toUpperCase()} · ${Math.max(1, Math.round(o.size / 1024))} KB</span>
+              </div>
+            `).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function launchSap() {
+      const res = await fetch('./api/launch-sap', { method: 'POST' });
+      const data = await res.json();
+      showToast(data.message);
+      setTimeout(refresh, 2500);
+    }
+
+    async function runPipeline() {
+      const res = await fetch('./api/run-pipeline', { method: 'POST' });
+      const data = await res.json();
+      showToast(data.message);
+      setTimeout(refresh, 600);
+    }
+
+    async function resetPipeline() {
+      const res = await fetch('./api/reset-pipeline', { method: 'POST' });
+      const data = await res.json();
+      showToast(data.message);
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 1500);
+  </script>
+</body>
+</html>

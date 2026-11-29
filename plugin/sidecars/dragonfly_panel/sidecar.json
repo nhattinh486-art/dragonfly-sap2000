@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Dragonfly",
+  "description": "Bảng điều khiển trực quan Dragonfly — trạng thái SAP2000 v26, đội ngũ 6 AI Agent kết cấu và danh sách file mô hình/kết quả.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": true
+  },
+  "ui_config": {
+    "display_name": "Dragonfly",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Dragonfly"
+      }
+    ]
+  }
+}

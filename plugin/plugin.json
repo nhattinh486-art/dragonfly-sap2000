@@ -1,0 +1,12 @@
+{
+  "name": "dragonfly",
+  "displayName": "Dragonfly",
+  "version": "1.0.0",
+  "description": "Đội ngũ 6 AI Agent chuyên trách tự động hóa mọi phiên bản SAP2000 (v16–v26+) từ video hướng dẫn, bản vẽ, file mẫu .sdb và bảng số liệu tính toán (Excel/CSV/Word) — dựng mô hình, gán tải, chạy phân tích, thiết kế thép/BTCT, thẩm tra độc lập và xuất Excel.",
+  "logo": "assets/logo.jpg",
+  "suggestedPrompts": [
+    "Dựng mô hình SAP2000 theo video/bản vẽ này với số liệu trong file Excel, chạy phân tích và xuất báo cáo",
+    "Mở file mẫu .sdb có sẵn, cập nhật lại tiết diện và tải trọng theo bảng tính mới rồi chạy kiểm tra thiết kế",
+    "Phân công 6 agent Dragonfly dựng khung không gian 3D BTCT, gán tải trọng TCVN, chạy thiết kế và thẩm tra cân bằng lực"
+  ]
+}
